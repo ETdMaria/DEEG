@@ -1,69 +1,248 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { MapPin, Navigation, Clock, User, Check, X } from "lucide-react";
+import {
+  FAMILY_MEMBERS,
+  getLastDriver,
+  getParking,
+  saveParking,
+  type ParkingData,
+} from "@/lib/parkingStorage";
+
+const ParkingMap = dynamic(() => import("@/components/ParkingMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full flex items-center justify-center bg-neutral-200 text-neutral-500 text-sm">
+      Cargando mapa...
     </div>
+  ),
+});
+
+function formatRelativeTime(iso: string): string {
+  const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (diffMin < 1) return "Ahora mismo";
+  if (diffMin < 60) return `Hace ${diffMin} min`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `Hace ${diffHours} h`;
+  const diffDays = Math.floor(diffHours / 24);
+  return `Hace ${diffDays} día${diffDays > 1 ? "s" : ""}`;
+}
+
+export default function HomePage() {
+  const [parking, setParking] = useState<ParkingData | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+
+  // Estado temporal al aparcar
+  const [draftLat, setDraftLat] = useState<number>(40.4945);
+  const [draftLng, setDraftLng] = useState<number>(-3.6582);
+  const [accuracy, setAccuracy] = useState<number | null>(null);
+  const [driver, setDriver] = useState<string>(FAMILY_MEMBERS[0]);
+  const [note, setNote] = useState<string>("");
+
+  useEffect(() => {
+    getParking().then((data) => {
+      setParking(data);
+      setDraftLat(data.lat);
+      setDraftLng(data.lng);
+    });
+    setDriver(getLastDriver());
+  }, []);
+
+  const handleStartParking = () => {
+    setGpsError(null);
+    setLocating(true);
+    setNote("");
+    setDriver(getLastDriver());
+
+    if (!navigator.geolocation) {
+      setLocating(false);
+      setGpsError("Tu navegador no permite geolocalización. Ajusta el pin a mano.");
+      setEditing(true);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setDraftLat(pos.coords.latitude);
+        setDraftLng(pos.coords.longitude);
+        setAccuracy(Math.round(pos.coords.accuracy));
+        setLocating(false);
+        setEditing(true);
+      },
+      () => {
+        setLocating(false);
+        setAccuracy(null);
+        setGpsError("No se pudo obtener el GPS. Mueve el pin manualmente en el mapa.");
+        setEditing(true);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  };
+
+  const handleConfirm = async () => {
+    const saved = await saveParking({
+      lat: draftLat,
+      lng: draftLng,
+      conductor: driver,
+      nota: note.trim(),
+    });
+    setParking(saved);
+    setEditing(false);
+    setAccuracy(null);
+    setGpsError(null);
+  };
+
+  const displayLat = editing ? draftLat : parking?.lat ?? 40.4945;
+  const displayLng = editing ? draftLng : parking?.lng ?? -3.6582;
+
+  const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${displayLat},${displayLng}`;
+  const appleMapsUrl = `https://maps.apple.com/?daddr=${displayLat},${displayLng}&dirflg=w`;
+
+  return (
+    <main className="h-[100dvh] flex flex-col max-w-md mx-auto bg-white shadow-sm relative">
+      {/* Cabecera */}
+      <header className="px-4 py-3 flex items-center justify-between border-b border-neutral-200 bg-white z-10">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-lg bg-neutral-900 text-sky-400 flex items-center justify-center font-bold text-sm">
+            D
+          </div>
+          <div>
+            <h1 className="font-bold text-base leading-none">DEEG</h1>
+            <p className="text-xs text-neutral-500">Dónde está el coche</p>
+          </div>
+        </div>
+        {editing && (
+          <button
+            onClick={() => {
+              setEditing(false);
+              setGpsError(null);
+              setAccuracy(null);
+            }}
+            className="text-xs font-medium text-neutral-500 flex items-center gap-1 px-2 py-1"
+          >
+            <X className="w-4 h-4" /> Cancelar
+          </button>
+        )}
+      </header>
+
+      {/* Mapa */}
+      <div className="flex-1 relative">
+        <ParkingMap
+          lat={displayLat}
+          lng={displayLng}
+          accuracy={editing ? accuracy : null}
+          editable={editing}
+          onChangePosition={(lat, lng) => {
+            setDraftLat(lat);
+            setDraftLng(lng);
+          }}
+        />
+
+        {editing && (
+          <div className="absolute top-3 left-3 right-3 z-[400] bg-white/95 backdrop-blur px-3 py-2 rounded-xl shadow text-xs text-neutral-700 border border-neutral-200">
+            {gpsError ? (
+              <span className="text-amber-700 font-medium">{gpsError}</span>
+            ) : (
+              <span>
+                Toca el mapa o arrastra el pin para afinar el sitio.
+                {accuracy !== null && (
+                  <strong className="ml-1 text-sky-700">
+                    Precisión ±{accuracy} m
+                  </strong>
+                )}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Panel inferior */}
+      <section className="bg-white border-t border-neutral-200 p-4 space-y-3 z-10">
+        {!editing ? (
+          <>
+            {parking && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs text-neutral-500">
+                  <span className="flex items-center gap-1 font-medium text-neutral-800">
+                    <User className="w-3.5 h-3.5" /> {parking.conductor}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5" />
+                    {formatRelativeTime(parking.actualizado_en)}
+                  </span>
+                </div>
+                {parking.nota && (
+                  <p className="text-sm text-neutral-700 bg-neutral-100 rounded-lg px-3 py-2">
+                    {parking.nota}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <button
+              onClick={handleStartParking}
+              disabled={locating}
+              className="w-full py-3.5 rounded-xl bg-neutral-900 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-60"
+            >
+              <MapPin className="w-4 h-4 text-sky-400" />
+              {locating ? "Obteniendo GPS..." : "He aparcado aquí"}
+            </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href={googleMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2.5 rounded-xl border border-neutral-300 text-neutral-800 text-xs font-medium flex items-center justify-center gap-1.5"
+              >
+                <Navigation className="w-3.5 h-3.5" /> Google Maps
+              </a>
+              <a
+                href={appleMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2.5 rounded-xl border border-neutral-300 text-neutral-800 text-xs font-medium flex items-center justify-center gap-1.5"
+              >
+                <Navigation className="w-3.5 h-3.5" /> Apple Maps
+              </a>
+            </div>
+          </>
+        ) : (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={driver}
+                onChange={(e) => setDriver(e.target.value)}
+                className="border border-neutral-300 rounded-xl px-3 py-2.5 text-sm bg-white"
+              >
+                {FAMILY_MEMBERS.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Nota (ej. frente al 14)"
+                className="border border-neutral-300 rounded-xl px-3 py-2.5 text-sm"
+              />
+            </div>
+
+            <button
+              onClick={handleConfirm}
+              className="w-full py-3.5 rounded-xl bg-sky-600 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition"
+            >
+              <Check className="w-4 h-4" /> Confirmar aparcamiento
+            </button>
+          </div>
+        )}
+      </section>
+    </main>
   );
 }
