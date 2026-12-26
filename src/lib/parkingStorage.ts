@@ -1,25 +1,33 @@
+import { createClient } from "@supabase/supabase-js";
+
 export interface ParkingData {
   id: number;
   lat: number;
   lng: number;
   conductor: string;
   nota: string;
-  actualizado_en: string; // ISO string
+  actualizado_en: string;
 }
 
-const STORAGE_KEY = "deeg_parking_v1";
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+
+const supabase =
+  supabaseUrl && supabaseAnonKey
+    ? createClient(supabaseUrl, supabaseAnonKey)
+    : null;
+
 const LAST_DRIVER_KEY = "deeg_last_driver";
 
 export const FAMILY_MEMBERS = [
-  "Tomás",
-  "Fati",
-  "Mamá",
-  "Paz",
-  "Papá",
-  "otro",
+  "María",
+  "Conductor 2",
+  "Conductor 3",
+  "Conductor 4",
+  "Conductor 5",
+  "Conductor 6",
 ];
 
-// Ubicación por defecto si aún no se ha guardado nada (Madrid)
 const DEFAULT_PARKING: ParkingData = {
   id: 1,
   lat: 40.4945,
@@ -30,29 +38,41 @@ const DEFAULT_PARKING: ParkingData = {
 };
 
 export async function getParking(): Promise<ParkingData> {
-  if (typeof window === "undefined") return DEFAULT_PARKING;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_PARKING;
-    return JSON.parse(raw) as ParkingData;
-  } catch {
-    return DEFAULT_PARKING;
-  }
+  if (!supabase) return DEFAULT_PARKING;
+
+  const { data, error } = await supabase
+    .from("parking_status")
+    .select("*")
+    .eq("id", 1)
+    .single();
+
+  if (error || !data) return DEFAULT_PARKING;
+  return data as ParkingData;
 }
 
 export async function saveParking(
-  data: Omit<ParkingData, "id" | "actualizado_en">
+  input: Omit<ParkingData, "id" | "actualizado_en">
 ): Promise<ParkingData> {
   const payload: ParkingData = {
     id: 1,
-    ...data,
+    ...input,
     actualizado_en: new Date().toISOString(),
   };
 
   if (typeof window !== "undefined") {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    localStorage.setItem(LAST_DRIVER_KEY, data.conductor);
+    localStorage.setItem(LAST_DRIVER_KEY, input.conductor);
   }
+
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("parking_status")
+      .upsert(payload, { onConflict: "id" })
+      .select()
+      .single();
+
+    if (!error && data) return data as ParkingData;
+  }
+
   return payload;
 }
 
