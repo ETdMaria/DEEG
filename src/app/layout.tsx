@@ -4,8 +4,22 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "DEEG",
-  description: "Dónde está el coche",
+  description: "Dónde está el Grandis",
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "DEEG",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
