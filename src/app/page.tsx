@@ -83,7 +83,8 @@ export default function HomePage() {
     );
   };
 
-  const handleConfirm = async () => {
+ const handleConfirm = async () => {
+  try {
     const saved = await saveParking({
       lat: draftLat,
       lng: draftLng,
@@ -94,7 +95,10 @@ export default function HomePage() {
     setEditing(false);
     setAccuracy(null);
     setGpsError(null);
-  };
+  } catch (err) {
+    setGpsError(err instanceof Error ? err.message : "Error al guardar la ubicación.");
+  }
+};
 
   const displayLat = editing ? draftLat : parking?.lat ?? 40.4945;
   const displayLng = editing ? draftLng : parking?.lng ?? -3.6582;

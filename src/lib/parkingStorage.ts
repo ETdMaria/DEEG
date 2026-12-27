@@ -38,7 +38,10 @@ const DEFAULT_PARKING: ParkingData = {
 };
 
 export async function getParking(): Promise<ParkingData> {
-  if (!supabase) return DEFAULT_PARKING;
+  if (!supabase) {
+    console.warn("DEEG: Supabase no inicializado (faltan variables NEXT_PUBLIC_SUPABASE_...)");
+    return DEFAULT_PARKING;
+  }
 
   const { data, error } = await supabase
     .from("parking_status")
@@ -46,7 +49,10 @@ export async function getParking(): Promise<ParkingData> {
     .eq("id", 1)
     .single();
 
-  if (error || !data) return DEFAULT_PARKING;
+  if (error) {
+    console.error("DEEG getParking error:", error.message, error);
+    return DEFAULT_PARKING;
+  }
   return data as ParkingData;
 }
 
@@ -63,17 +69,22 @@ export async function saveParking(
     localStorage.setItem(LAST_DRIVER_KEY, input.conductor);
   }
 
-  if (supabase) {
-    const { data, error } = await supabase
-      .from("parking_status")
-      .upsert(payload, { onConflict: "id" })
-      .select()
-      .single();
-
-    if (!error && data) return data as ParkingData;
+  if (!supabase) {
+    throw new Error("Faltan las variables de entorno de Supabase en Vercel.");
   }
 
-  return payload;
+  const { data, error } = await supabase
+    .from("parking_status")
+    .upsert(payload, { onConflict: "id" })
+    .select()
+    .single();
+
+  if (error) {
+    console.error("DEEG saveParking error:", error.message, error);
+    throw new Error(`No se pudo guardar en Supabase: ${error.message}`);
+  }
+
+  return data as ParkingData;
 }
 
 export function getLastDriver(): string {
