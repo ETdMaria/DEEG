@@ -112,7 +112,7 @@ export default function HomePage() {
           </div>
           <div>
             <h1 className="font-bold text-base leading-none">DEEG</h1>
-            <p className="text-xs text-neutral-500">Dónde está el coche</p>
+            <p className="text-xs text-neutral-500">Dónde está el Grandis</p>
           </div>
         </div>
         {editing && (
@@ -189,7 +189,7 @@ export default function HomePage() {
               className="w-full py-3.5 rounded-xl bg-neutral-900 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-60"
             >
               <MapPin className="w-4 h-4 text-sky-400" />
-              {locating ? "Obteniendo GPS..." : "He aparcado aquí"}
+              {locating ? "Obteniendo GPS..." : "El Grandis está aquí"}
             </button>
 
             <div className="grid grid-cols-2 gap-2">
@@ -212,27 +212,26 @@ export default function HomePage() {
             </div>
           </>
         ) : (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={driver}
-                onChange={(e) => setDriver(e.target.value)}
-                className="border border-neutral-300 rounded-xl px-3 py-2.5 text-sm bg-white"
-              >
-                {FAMILY_MEMBERS.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Nota (ej. frente al 14)"
-                className="border border-neutral-300 rounded-xl px-3 py-2.5 text-sm"
-              />
-            </div>
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={driver}
+              onChange={(e) => setDriver(e.target.value)}
+              className="border border-neutral-300 rounded-xl px-3 py-2.5 text-sm bg-white text-neutral-900 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
+            >
+             {FAMILY_MEMBERS.map((name) => (
+               <option key={name} value={name} className="text-neutral-900 bg-white">
+                 {name}
+               </option>
+             ))}
+         </select>
+         <input
+           type="text"
+           value={note}
+           onChange={(e) => setNote(e.target.value)}
+           placeholder="Nota (ej. frente al 14)"
+           className="border border-neutral-300 rounded-xl px-3 py-2.5 text-sm bg-white text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
+          />
+       </div>
 
             <button
               onClick={handleConfirm}

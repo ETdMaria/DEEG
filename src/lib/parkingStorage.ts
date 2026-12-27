@@ -20,12 +20,12 @@ const supabase =
 const LAST_DRIVER_KEY = "deeg_last_driver";
 
 export const FAMILY_MEMBERS = [
-  "María",
-  "Conductor 2",
-  "Conductor 3",
-  "Conductor 4",
-  "Conductor 5",
-  "Conductor 6",
+  "Tomás",
+  "Fati",
+  "Mamá",
+  "Papá",
+  "Paz",
+  "invitado",
 ];
 
 const DEFAULT_PARKING: ParkingData = {
