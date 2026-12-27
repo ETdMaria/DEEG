@@ -1,5 +1,3 @@
-import { createClient } from "@supabase/supabase-js";
-
 export interface ParkingData {
   id: number;
   lat: number;
@@ -9,15 +7,8 @@ export interface ParkingData {
   actualizado_en: string;
 }
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-
-const supabase =
-  supabaseUrl && supabaseAnonKey
-    ? createClient(supabaseUrl, supabaseAnonKey)
-    : null;
-
 const LAST_DRIVER_KEY = "deeg_last_driver";
+const PIN_STORAGE_KEY = "deeg_family_pin";
 
 export const FAMILY_MEMBERS = [
   "Tomás",
@@ -32,59 +23,55 @@ const DEFAULT_PARKING: ParkingData = {
   id: 1,
   lat: 40.4945,
   lng: -3.6582,
-  conductor: "María",
-  nota: "Ejemplo inicial — pulsa «He aparcado aquí» para actualizar",
+  conductor: FAMILY_MEMBERS[0],
+  nota: "Ejemplo inicial — pulsa «El Grandis está aquí» para actualizar",
   actualizado_en: new Date().toISOString(),
 };
 
 export async function getParking(): Promise<ParkingData> {
-  if (!supabase) {
-    console.warn("DEEG: Supabase no inicializado (faltan variables NEXT_PUBLIC_SUPABASE_...)");
+  try {
+    const res = await fetch("/api/parking", { cache: "no-store" });
+    if (!res.ok) return DEFAULT_PARKING;
+    return (await res.json()) as ParkingData;
+  } catch (err) {
+    console.error("DEEG getParking error:", err);
     return DEFAULT_PARKING;
   }
-
-  const { data, error } = await supabase
-    .from("parking_status")
-    .select("*")
-    .eq("id", 1)
-    .single();
-
-  if (error) {
-    console.error("DEEG getParking error:", error.message, error);
-    return DEFAULT_PARKING;
-  }
-  return data as ParkingData;
 }
 
 export async function saveParking(
-  input: Omit<ParkingData, "id" | "actualizado_en">
+  input: Omit<ParkingData, "id" | "actualizado_en">,
+  pin: string
 ): Promise<ParkingData> {
-  const payload: ParkingData = {
-    id: 1,
-    ...input,
-    actualizado_en: new Date().toISOString(),
-  };
-
   if (typeof window !== "undefined") {
     localStorage.setItem(LAST_DRIVER_KEY, input.conductor);
   }
 
-  if (!supabase) {
-    throw new Error("Faltan las variables de entorno de Supabase en Vercel.");
+  const res = await fetch("/api/parking", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...input, pin }),
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.error || "No se pudo guardar la ubicación.");
   }
 
-  const { data, error } = await supabase
-    .from("parking_status")
-    .upsert(payload, { onConflict: "id" })
-    .select()
-    .single();
-
-  if (error) {
-    console.error("DEEG saveParking error:", error.message, error);
-    throw new Error(`No se pudo guardar en Supabase: ${error.message}`);
-  }
-
+  savePinLocally(pin);
   return data as ParkingData;
+}
+
+export function getSavedPin(): string {
+  if (typeof window === "undefined") return "";
+  return localStorage.getItem(PIN_STORAGE_KEY) || "";
+}
+
+export function savePinLocally(pin: string): void {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(PIN_STORAGE_KEY, pin);
+  }
 }
 
 export function getLastDriver(): string {

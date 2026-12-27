@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { MapPin, Navigation, Clock, User, Check, X } from "lucide-react";
+
 import {
   FAMILY_MEMBERS,
   getLastDriver,
   getParking,
+  getSavedPin,
+  ParkingData,
   saveParking,
-  type ParkingData,
 } from "@/lib/parkingStorage";
 
 const ParkingMap = dynamic(() => import("@/components/ParkingMap"), {
@@ -35,6 +37,7 @@ export default function HomePage() {
   const [editing, setEditing] = useState(false);
   const [locating, setLocating] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [pin, setPin] = useState<string>("");
 
   // Estado temporal al aparcar
   const [draftLat, setDraftLat] = useState<number>(40.4945);
@@ -50,6 +53,7 @@ export default function HomePage() {
       setDraftLng(data.lng);
     });
     setDriver(getLastDriver());
+    setPin(getSavedPin());
   }, []);
 
   const handleStartParking = () => {
@@ -85,18 +89,23 @@ export default function HomePage() {
 
  const handleConfirm = async () => {
   try {
-    const saved = await saveParking({
-      lat: draftLat,
-      lng: draftLng,
-      conductor: driver,
-      nota: note.trim(),
-    });
+    const saved = await saveParking(
+      {
+        lat: draftLat,
+        lng: draftLng,
+        conductor: driver,
+        nota: note.trim(),
+      },
+      pin
+    );
     setParking(saved);
     setEditing(false);
     setAccuracy(null);
     setGpsError(null);
   } catch (err) {
-    setGpsError(err instanceof Error ? err.message : "Error al guardar la ubicación.");
+    setGpsError(
+      err instanceof Error ? err.message : "Error al guardar la ubicación."
+    );
   }
 };
 
@@ -242,6 +251,14 @@ export default function HomePage() {
               />
             </div>
 
+            <input
+  type="password"
+  inputMode="numeric"
+  value={pin}
+  onChange={(e) => setPin(e.target.value)}
+  placeholder="PIN familiar (se guarda en este móvil)"
+  className="w-full border border-neutral-300 rounded-xl px-3 py-2.5 text-sm bg-white text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
+/>
             <button
               onClick={handleConfirm}
               className="w-full py-3.5 rounded-xl bg-sky-600 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition"
