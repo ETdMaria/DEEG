@@ -211,27 +211,32 @@ export default function HomePage() {
               </a>
             </div>
           </>
-        ) : (
-          <div className="grid grid-cols-2 gap-2">
-            <select
-              value={driver}
-              onChange={(e) => setDriver(e.target.value)}
-              className="border border-neutral-300 rounded-xl px-3 py-2.5 text-sm bg-white text-neutral-900 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
-            >
-             {FAMILY_MEMBERS.map((name) => (
-               <option key={name} value={name} className="text-neutral-900 bg-white">
-                 {name}
-               </option>
-             ))}
-         </select>
-         <input
-           type="text"
-           value={note}
-           onChange={(e) => setNote(e.target.value)}
-           placeholder="Nota (ej. frente al 14)"
-           className="border border-neutral-300 rounded-xl px-3 py-2.5 text-sm bg-white text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
-          />
-       </div>
+) : (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={driver}
+                onChange={(e) => setDriver(e.target.value)}
+                className="border border-neutral-300 rounded-xl px-3 py-2.5 text-sm bg-white text-neutral-900 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
+              >
+                {FAMILY_MEMBERS.map((name) => (
+                  <option
+                    key={name}
+                    value={name}
+                    className="text-neutral-900 bg-white"
+                  >
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Nota (ej. frente al 14)"
+                className="border border-neutral-300 rounded-xl px-3 py-2.5 text-sm bg-white text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+            </div>
 
             <button
               onClick={handleConfirm}
